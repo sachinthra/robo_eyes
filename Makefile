@@ -30,21 +30,8 @@ run:
 
 service:
 	@echo "Installing systemd service to $(SERVICE_FILE) ..."
-	@sudo tee $(SERVICE_FILE) > /dev/null <<EOF
-	[Unit]
-	Description=RoboEyes Animation Engine
-	After=network.target
-
-	[Service]
-	ExecStart=$(CURDIR)/$(VENV)/bin/python3 $(CURDIR)/eyes.py
-	WorkingDirectory=$(CURDIR)
-	Restart=always
-	RestartSec=3
-	User=$(shell whoami)
-
-	[Install]
-	WantedBy=multi-user.target
-	EOF
+	@printf '[Unit]\nDescription=RoboEyes Animation Engine\nAfter=network.target\n\n[Service]\nExecStart=$(CURDIR)/$(VENV)/bin/python3 $(CURDIR)/eyes.py\nWorkingDirectory=$(CURDIR)\nRestart=always\nRestartSec=3\nUser=$(shell whoami)\n\n[Install]\nWantedBy=multi-user.target\n' \
+		| sudo tee $(SERVICE_FILE) > /dev/null
 	sudo systemctl daemon-reload
 	sudo systemctl enable $(SERVICE)
 	sudo systemctl restart $(SERVICE)

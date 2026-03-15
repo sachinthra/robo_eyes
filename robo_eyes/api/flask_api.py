@@ -105,9 +105,13 @@ class RoboEyesFlaskAPI:
 
             if "overlay" in data:
                 text = str(data["overlay"].get("text", ""))
-                duration = float(data["overlay"].get("duration", 2.0))
+                duration_val = data["overlay"].get("duration")
+                duration = float(duration_val) if duration_val is not None else None
+                align = str(data["overlay"].get("align", "center"))
+                wrap = bool(data["overlay"].get("wrap", True))
                 if text:
-                    eyes.trigger_overlay(TextOverlay(text, duration=duration))
+                    eyes.trigger_overlay(TextOverlay(text, duration=duration,
+                                                     align=align, wrap=wrap))
 
             status = eyes.get_status()
             return jsonify({"status": "success", "state": status["target_state"],
@@ -167,9 +171,14 @@ class RoboEyesFlaskAPI:
 
         @app.route("/overlay/text/<message>", methods=["GET"])
         def overlay_text(message):
-            duration = float(request.args.get("duration", 2.0))
-            eyes.trigger_overlay(TextOverlay(message, duration=duration))
-            return jsonify({"status": "success", "overlay": message, "duration": duration})
+            duration_str = request.args.get("duration")
+            duration = float(duration_str) if duration_str else None
+            align = request.args.get("align", "center")
+            wrap = request.args.get("wrap", "true").lower() != "false"
+            eyes.trigger_overlay(TextOverlay(message, duration=duration,
+                                             align=align, wrap=wrap))
+            return jsonify({"status": "success", "overlay": message,
+                            "duration": duration or "auto"})
 
         @app.route("/status", methods=["GET"])
         def get_status():

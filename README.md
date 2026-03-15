@@ -115,7 +115,7 @@ curl -X POST http://localhost:5009/api/robot \
 | `look` | string or object | Direction name, or `{"px": 5, "py": -2, "ox": 3, "oy": 0}` |
 | `shape` | string | Pupil shape |
 | `auto` | boolean | Enable/disable auto mode |
-| `overlay` | object | `{"text": "HI!", "duration": 2.0}` |
+| `overlay` | object | `{"text": "Hi!", "align": "center", "wrap": true, "duration": 2.0}` — `duration` auto-calculated if omitted |
 
 **Examples:**
 
@@ -176,16 +176,57 @@ Overlays interrupt the eye animation — the eyes close, the overlay displays fo
 
 ### Text overlay (via API)
 
+`TextOverlay` auto word-wraps long messages to fit the 128×64 display and auto-scales duration based on line count (1.0 s + 0.6 s × lines, minimum 1.5 s).
+
 ```bash
-curl http://localhost:5009/overlay/text/HELLO?duration=2.5
+# Short message — centered, auto-duration (~1.5 s)
+curl http://localhost:5009/overlay/text/HELLO
+
+# Long message — auto word-wrapped, left aligned, 5 s
+curl "http://localhost:5009/overlay/text/Hello%20Sachinthra,%20have%20a%20great%20day?align=left&duration=5"
+
+# Explicit duration
+curl "http://localhost:5009/overlay/text/System%20ready?duration=3.0"
+
+# Disable auto-wrap (single line, clips at display edge)
+curl "http://localhost:5009/overlay/text/Short?wrap=false"
 ```
 
-### Scrolling text overlay (via API — POST)
+**GET `/overlay/text/<message>` query params:**
+
+| Param | Default | Description |
+|-------|---------|-------------|
+| `duration` | auto | Seconds to show. Omit for auto-calculated duration. |
+| `align` | `center` | `center` or `left` |
+| `wrap` | `true` | `false` to disable word-wrap |
+
+### Text overlay (via POST)
 
 ```bash
 curl -X POST http://localhost:5009/api/robot \
-  -d '{"overlay": {"text": "Today is a good day!", "duration": 5.0}}' \
-  -H "Content-Type: application/json"
+  -H "Content-Type: application/json" \
+  -d '{"overlay": {"text": "System ready!", "align": "left", "duration": 3.0}}'
+```
+
+**POST `overlay` object fields:**
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| `text` | — | The message to display |
+| `duration` | auto | Seconds. Omit for auto-calculated. |
+| `align` | `center` | `center` or `left` |
+| `wrap` | `true` | Set `false` to disable word-wrap |
+
+### Scrolling text overlay (in code)
+
+Use `ScrollingTextOverlay` for very long messages — scrolls right-to-left. Duration auto-scales with text length at 60 px/s.
+
+```python
+from robo_eyes.overlays import ScrollingTextOverlay
+
+eyes.trigger_overlay(ScrollingTextOverlay("Today's weather is sunny and warm!"))
+# or with explicit duration:
+eyes.trigger_overlay(ScrollingTextOverlay("Long message...", duration=6.0))
 ```
 
 ### Custom overlay in code
@@ -203,6 +244,8 @@ class HeartOverlay(Overlay):
 
 eyes.trigger_overlay(HeartOverlay())
 ```
+
+> See [docs/overlays.md](docs/overlays.md) for the full overlay API reference.
 
 ---
 
@@ -282,6 +325,15 @@ robot-eyes/
 ├── eyes.py                       # Entry point — run this
 ├── requirements-dev.txt          # Mac/Linux/Windows dev deps
 ├── requirements-pi.txt           # Raspberry Pi hardware deps
+├── Makefile                      # Developer convenience targets
+├── pyproject.toml                # Installable package config
+├── docs/                         # Developer documentation
+│   ├── index.md                  # Docs overview and navigation
+│   ├── architecture.md           # System design and threading model
+│   ├── overlays.md               # Full overlay API reference
+│   ├── emotions.md               # Emotion keys and customisation
+│   ├── api-reference.md          # Full REST API reference
+│   └── extending.md              # Subclassing and advanced usage
 ├── examples/
 │   └── custom_robot.py           # Subclassing + overlay demo
 └── robo_eyes/
@@ -292,6 +344,8 @@ robot-eyes/
     └── api/
         └── flask_api.py          # Optional Flask REST API adapter
 ```
+
+> Full developer docs: **[docs/index.md](docs/index.md)**
 
 ---
 
@@ -320,14 +374,21 @@ make service
 
 This installs a systemd service that starts automatically on boot and restarts on crash.
 
-```bash
-# Useful commands
-sudo systemctl status robot-eyes
-sudo systemctl restart robot-eyes
-journalctl -u robot-eyes -f   # live logs
-```
+**Managing the service:**
 
-To remove the service:
+| Goal | Command |
+|------|---------|
+| Start now | `sudo systemctl start robot-eyes` |
+| Stop now | `sudo systemctl stop robot-eyes` |
+| Enable autostart on boot | `sudo systemctl enable robot-eyes` |
+| Disable autostart on boot | `sudo systemctl disable robot-eyes` |
+| Restart | `sudo systemctl restart robot-eyes` |
+| Check status | `sudo systemctl status robot-eyes` |
+| Live logs | `journalctl -u robot-eyes -f` |
+
+> `enable`/`disable` controls boot autostart only — it does **not** start or stop the service immediately.
+
+To remove the service entirely:
 
 ```bash
 make unservice
