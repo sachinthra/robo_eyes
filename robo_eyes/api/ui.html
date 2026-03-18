@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RoboEyes Control</title>
+<style>
+  :root {
+    --bg:      #0d0d0f;
+    --surface: #18181c;
+    --card:    #1e1e24;
+    --border:  #2e2e38;
+    --accent:  #6c63ff;
+    --accent2: #ff6584;
+    --text:    #e8e8f0;
+    --muted:   #6b6b80;
+    --green:   #4caf7d;
+    --radius:  10px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  h1 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .subtitle { color: var(--muted); font-size: 0.8rem; margin-bottom: 20px; }
+
+  /* ── Layout ── */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .card h2 {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  /* ── Status bar ── */
+  #status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    align-items: center;
+  }
+  .stat {
+    display: flex;
+    flex-direction: column;
+    min-width: 90px;
+  }
+  .stat-label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+  .stat-value { font-size: 0.95rem; font-weight: 600; color: var(--text); margin-top: 2px; }
+  .dot {
+    display: inline-block; width: 8px; height: 8px;
+    border-radius: 50%; background: var(--green);
+    margin-right: 6px; animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.4; } }
+  #conn-status { margin-left: auto; font-size: 0.75rem; color: var(--muted); }
+  #conn-status.offline { color: var(--accent2); }
+
+  /* ── Buttons ── */
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: 6px;
+  }
+  button {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 6px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    white-space: nowrap;
+  }
+  button:hover  { background: #2a2a34; border-color: var(--accent); }
+  button:active { transform: scale(0.95); }
+  button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.danger  { border-color: var(--accent2); color: var(--accent2); }
+  button.danger:hover { background: #2a1820; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #7b74ff; }
+
+  /* ── Direction pad ── */
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 5px;
+    width: 180px;
+    margin: 0 auto;
+  }
+  .dpad button { padding: 10px 0; font-size: 1rem; }
+  .dpad .center-btn { font-size: 0.7rem; }
+
+  /* ── Overlay section ── */
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .row.col { flex-direction: column; }
+  textarea, input[type=text] {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--text);
+    padding: 8px 10px;
+    font-size: 0.82rem;
+    font-family: inherit;
+    resize: vertical;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  textarea:focus, input[type=text]:focus { border-color: var(--accent); }
+  label { font-size: 0.72rem; color: var(--muted); display: block; margin-bottom: 4px; }
+
+  .range-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  input[type=range] {
+    flex: 1;
+    accent-color: var(--accent);
+  }
+  .range-val { min-width: 32px; text-align: right; font-size: 0.8rem; color: var(--accent); }
+
+  .toggle-row { display: flex; gap: 6px; margin-top: 4px; }
+  .toggle-row label {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 10px; cursor: pointer;
+    font-size: 0.78rem; color: var(--text); margin: 0;
+    transition: border-color 0.15s;
+  }
+  .toggle-row label:hover { border-color: var(--accent); }
+  .toggle-row input[type=radio] { accent-color: var(--accent); }
+
+  /* ── Action bar ── */
+  .action-row {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px;
+    padding-top: 16px; border-top: 1px solid var(--border);
+  }
+
+  /* ── Flash feedback ── */
+  #toast {
+    position: fixed; bottom: 20px; right: 20px;
+    background: var(--card); border: 1px solid var(--accent);
+    color: var(--text); border-radius: var(--radius);
+    padding: 10px 16px; font-size: 0.8rem;
+    opacity: 0; transition: opacity 0.3s;
+    pointer-events: none; max-width: 240px;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<h1>&#x25CE; RoboEyes Control</h1>
+<p class="subtitle">Robot OLED eye animation controller</p>
+
+<!-- Status bar -->
+<div id="status-bar">
+  <div class="stat">
+    <span class="stat-label">Emotion</span>
+    <span class="stat-value" id="s-emotion">—</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Direction</span>
+    <span class="stat-value" id="s-look">—</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Shape</span>
+    <span class="stat-value" id="s-shape">—</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Mode</span>
+    <span class="stat-value" id="s-mode">—</span>
+  </div>
+  <span id="conn-status"><span class="dot"></span>Live</span>
+</div>
+
+<div class="grid">
+
+  <!-- Emotions -->
+  <div class="card">
+    <h2>Emotion</h2>
+    <div class="btn-grid" id="emotion-btns">
+      <button onclick="setEmotion('NORMAL')">😐 Normal</button>
+      <button onclick="setEmotion('HAPPY')">😊 Happy</button>
+      <button onclick="setEmotion('ANGRY')">😠 Angry</button>
+      <button onclick="setEmotion('SAD')">😢 Sad</button>
+      <button onclick="setEmotion('SQUINTING')">😏 Squint</button>
+      <button onclick="setEmotion('SURPRISED')">😲 OMG</button>
+      <button onclick="setEmotion('CONFUSED')">😕 Confused</button>
+      <button onclick="setEmotion('CLOSED')">😑 Closed</button>
+      <button onclick="setEmotion('WINK_LEFT')">😉 Wink L</button>
+      <button onclick="setEmotion('WINK_RIGHT')">😉 Wink R</button>
+    </div>
+  </div>
+
+  <!-- Direction pad -->
+  <div class="card">
+    <h2>Gaze Direction</h2>
+    <div class="dpad">
+      <button onclick="setLook('top-left')">↖</button>
+      <button onclick="setLook('up')">↑</button>
+      <button onclick="setLook('top-right')">↗</button>
+      <button onclick="setLook('left')">←</button>
+      <button class="center-btn" onclick="setLook('center')">●</button>
+      <button onclick="setLook('right')">→</button>
+      <button onclick="setLook('bottom-left')">↙</button>
+      <button onclick="setLook('down')">↓</button>
+      <button onclick="setLook('bottom-right')">↘</button>
+    </div>
+  </div>
+
+  <!-- Pupil shape -->
+  <div class="card">
+    <h2>Pupil Shape</h2>
+    <div class="btn-grid" id="shape-btns">
+      <button onclick="setShape('ellipse')">Ellipse</button>
+      <button onclick="setShape('round')">Round</button>
+      <button onclick="setShape('square')">Square</button>
+      <button onclick="setShape('none')">None</button>
+      <button onclick="setShape('random')">Random</button>
+    </div>
+  </div>
+
+  <!-- Mode + quick actions -->
+  <div class="card">
+    <h2>Mode &amp; Actions</h2>
+    <div class="btn-grid">
+      <button id="btn-auto" onclick="setMode('auto')">⟳ Auto</button>
+      <button id="btn-manual" onclick="setMode('manual')">✋ Manual</button>
+    </div>
+    <div class="btn-grid" style="margin-top:8px">
+      <button onclick="doBlink()">👁 Blink</button>
+      <button class="danger" onclick="doReset()">↺ Reset</button>
+    </div>
+  </div>
+
+  <!-- Text overlay -->
+  <div class="card" style="grid-column: span 2;">
+    <h2>Text Overlay</h2>
+    <div class="row col">
+      <label>Message</label>
+      <textarea id="overlay-text" rows="2" placeholder="Type a message to display on the OLED..."></textarea>
+    </div>
+    <div class="row" style="margin-top:10px; align-items:flex-end; gap:16px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:140px;">
+        <label>Duration — <span id="dur-label">auto</span></label>
+        <div class="range-row">
+          <input type="range" id="overlay-dur" min="0" max="15" step="0.5" value="0"
+                 oninput="updateDurLabel(this.value)">
+          <span class="range-val" id="dur-val">auto</span>
+        </div>
+      </div>
+      <div style="min-width:120px;">
+        <label>Align</label>
+        <div class="toggle-row">
+          <label><input type="radio" name="align" value="center" checked> Center</label>
+          <label><input type="radio" name="align" value="left"> Left</label>
+        </div>
+      </div>
+      <div style="min-width:100px;">
+        <label>Wrap</label>
+        <div class="toggle-row">
+          <label><input type="radio" name="wrap" value="true" checked> On</label>
+          <label><input type="radio" name="wrap" value="false"> Off</label>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px;">
+      <button class="primary" style="flex:1" onclick="sendOverlay()">&#x25B6; Send Overlay</button>
+      <button onclick="sendScrollOverlay()">⟶ Send Scrolling</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Bottom action bar -->
+<div class="action-row">
+  <button onclick="setMode('auto')" style="min-width:100px;">⟳ Auto Mode</button>
+  <button class="danger" onclick="doReset()">↺ Full Reset</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API = '';   // same origin
+
+// ── API helpers ──────────────────────────────────────────────────────────────
+
+async function get(path) {
+  try {
+    const r = await fetch(API + path);
+    const d = await r.json();
+    if (d.status === 'error') toast(d.message, true);
+    return d;
+  } catch(e) { setOffline(); }
+}
+
+async function post(data) {
+  try {
+    const r = await fetch(API + '/api/robot', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(data),
+    });
+    const d = await r.json();
+    if (d.status === 'error') toast(d.message, true);
+    return d;
+  } catch(e) { setOffline(); }
+}
+
+// ── Controls ─────────────────────────────────────────────────────────────────
+
+function setEmotion(name) {
+  post({ emotion: name });
+  setActiveBtn('emotion-btns', name);
+  toast('Emotion → ' + name);
+}
+
+function setLook(dir) {
+  get('/look/' + dir);
+  toast('Look → ' + dir);
+}
+
+function setShape(shape) {
+  get('/shape/' + shape);
+  setActiveBtn('shape-btns', shape);
+  toast('Shape → ' + shape);
+}
+
+function setMode(mode) {
+  get('/mode/' + mode);
+  document.getElementById('btn-auto').classList.toggle('active', mode === 'auto');
+  document.getElementById('btn-manual').classList.toggle('active', mode === 'manual');
+  toast('Mode → ' + mode.toUpperCase());
+}
+
+function doBlink()  { get('/blink'); toast('Blink!'); }
+function doReset()  { get('/reset'); clearActiveBtns(); toast('Reset to NORMAL'); }
+
+function sendOverlay() {
+  const text = document.getElementById('overlay-text').value.trim();
+  if (!text) { toast('Enter a message first', true); return; }
+  const durRaw = parseFloat(document.getElementById('overlay-dur').value);
+  const duration = durRaw === 0 ? undefined : durRaw;
+  const align = document.querySelector('input[name=align]:checked').value;
+  const wrap  = document.querySelector('input[name=wrap]:checked').value === 'true';
+  const overlay = { text, align, wrap };
+  if (duration !== undefined) overlay.duration = duration;
+  post({ overlay });
+  toast('Overlay sent!');
+}
+
+function sendScrollOverlay() {
+  const text = document.getElementById('overlay-text').value.trim();
+  if (!text) { toast('Enter a message first', true); return; }
+  const durRaw = parseFloat(document.getElementById('overlay-dur').value);
+  const url = '/overlay/text/' + encodeURIComponent(text)
+    + '?wrap=false'
+    + (durRaw > 0 ? '&duration=' + durRaw : '');
+  get(url);
+  toast('Scrolling overlay sent!');
+}
+
+// ── Duration label ────────────────────────────────────────────────────────────
+
+function updateDurLabel(v) {
+  const f = parseFloat(v);
+  const label = f === 0 ? 'auto' : f + 's';
+  document.getElementById('dur-label').textContent = label;
+  document.getElementById('dur-val').textContent   = label;
+}
+
+// ── Status polling ────────────────────────────────────────────────────────────
+
+let _offline = false;
+
+function setOffline() {
+  const el = document.getElementById('conn-status');
+  el.textContent = '✕ Offline';
+  el.classList.add('offline');
+  _offline = true;
+}
+
+function setOnline() {
+  const el = document.getElementById('conn-status');
+  el.innerHTML = '<span class="dot"></span>Live';
+  el.classList.remove('offline');
+  _offline = false;
+}
+
+async function pollStatus() {
+  try {
+    const r = await fetch(API + '/status');
+    const d = await r.json();
+    if (_offline) setOnline();
+
+    // Current emotion — compare target_state to known emotions roughly
+    const ts = d.target_state || {};
+    document.getElementById('s-emotion').textContent =
+      guessEmotion(ts, d.available_emotions || []);
+    document.getElementById('s-shape').textContent =
+      (d.pupil_shape || '—').toUpperCase();
+    document.getElementById('s-mode').textContent =
+      d.auto_mode ? '⟳ AUTO' : '✋ MANUAL';
+
+    // Guess look direction
+    document.getElementById('s-look').textContent =
+      guessDirection(ts);
+
+    // Sync mode buttons
+    document.getElementById('btn-auto').classList.toggle('active', d.auto_mode);
+    document.getElementById('btn-manual').classList.toggle('active', !d.auto_mode);
+  } catch(e) {
+    setOffline();
+  }
+}
+
+// Very rough heuristic — shows the closest matching emotion name
+function guessEmotion(ts, available) {
+  // We'll use the cheeks + lid signature to guess
+  if (!ts) return '—';
+  if (ts.cheeks > 0.5) return 'HAPPY';
+  const totalLid = (ts.lt_o||0)+(ts.lt_i||0)+(ts.lb_o||0)+(ts.lb_i||0)
+                 + (ts.rt_o||0)+(ts.rt_i||0)+(ts.rb_o||0)+(ts.rb_i||0);
+  if (totalLid > 6)    return 'CLOSED';
+  if (totalLid > 3)    return 'SQUINTING';
+  if ((ts.w||0) > 30)  return 'SURPRISED';
+  if ((ts.lt_i||0) > 0.4 && (ts.rt_i||0) > 0.4) return 'ANGRY';
+  if ((ts.lt_o||0) > 0.3 && (ts.rt_o||0) > 0.3) return 'SAD';
+  if ((ts.lt_i||0) > 0.3 || (ts.rt_o||0) > 0.3) return 'CONFUSED';
+  return 'NORMAL';
+}
+
+function guessDirection(ts) {
+  if (!ts) return '—';
+  const px = ts.px || 0, py = ts.py || 0;
+  if (Math.abs(px) < 1 && Math.abs(py) < 1) return 'CENTER';
+  const h = px > 0 ? 'RIGHT' : (px < 0 ? 'LEFT' : '');
+  const v = py > 0 ? 'DOWN'  : (py < 0 ? 'UP'   : '');
+  return [v, h].filter(Boolean).join('-') || 'CENTER';
+}
+
+// ── Button active state helpers ───────────────────────────────────────────────
+
+function setActiveBtn(gridId, value) {
+  const grid = document.getElementById(gridId);
+  if (!grid) return;
+  grid.querySelectorAll('button').forEach(b => {
+    b.classList.toggle('active',
+      b.textContent.replace(/^.+ /, '').toLowerCase() === value.toLowerCase()
+    );
+  });
+}
+
+function clearActiveBtns() {
+  document.querySelectorAll('.btn-grid button').forEach(b => b.classList.remove('active'));
+}
+
+// ── Toast notifications ───────────────────────────────────────────────────────
+
+let _toastTimer;
+function toast(msg, isError = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = isError ? 'var(--accent2)' : 'var(--accent)';
+  el.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+
+pollStatus();
+setInterval(pollStatus, 1000);
+</script>
+</body>
+</html>

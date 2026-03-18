@@ -18,6 +18,7 @@ Usage:
 
 import threading
 from copy import deepcopy
+from pathlib import Path
 
 from flask import Flask, jsonify, request
 
@@ -183,3 +184,16 @@ class RoboEyesFlaskAPI:
         @app.route("/status", methods=["GET"])
         def get_status():
             return jsonify(eyes.get_status())
+
+        @app.route("/", methods=["GET"])
+        def index():
+            return _UI_HTML
+
+
+# ---------------------------------------------------------------------------
+# Web UI — single-page controller served at http://<host>:5009/
+# Loaded from ui.html next to this file so the HTML has full editor support.
+# ---------------------------------------------------------------------------
+
+_UI_HTML = (Path(__file__).parent / "ui.html").read_text(encoding="utf-8")
+
